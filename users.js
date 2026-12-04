@@ -15,7 +15,10 @@ let db; // { kind, all(sql, params) -> rows, run(sql, params), exec(sql) }
 
 if (process.env.DATABASE_URL) {
   const { default: pg } = await import("pg");
-  const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+  // Neon's URLs use sslmode=require; verify-full is what pg does for it today (fully verified TLS)
+  // and avoids pg's warning that "require" will mean something weaker in its next major version.
+  const connectionString = process.env.DATABASE_URL.replace(/([?&]sslmode=)(require|prefer|verify-ca)\b/, "$1verify-full");
+  const pool = new pg.Pool({ connectionString, max: 5 });
   pool.on("error", (err) => console.error("Database connection error:", err.message));
   const toPg = (sql) => { let i = 0; return sql.replace(/\?/g, () => `$${++i}`); }; // ? -> $1, $2, ...
   db = {

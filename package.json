@@ -10,6 +10,8 @@
   },
   "dependencies": {
     "@google/genai": "^3.7.0",
+    "@neon/config": "^1.14.17",
+    "@neon/env": "^2.1.20",
     "express": "^4.21.2",
     "pg": "^8.23.1",
     "socket.io": "^4.8.1"
