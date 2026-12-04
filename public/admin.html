@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MedConnect – Admin</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+</head>
+<body>
+  <!-- Admin login -->
+  <div class="login-wrap admin" id="loginView" hidden>
+    <form class="login-card" id="loginForm">
+      <div class="brand"><img class="logo" src="/logo.svg" alt="" /> <span class="wordmark">Med<span>Connect</span></span></div>
+      <div class="role-title"><span class="badge admin">admin</span> Administrator login</div>
+      <p class="sub">Approve or reject doctor accounts.</p>
+      <label for="loginId">Admin ID</label>
+      <input id="loginId" value="ADMIN" autocomplete="username" required />
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required />
+      <button type="submit">Log in</button>
+      <div class="error" id="loginError"></div>
+    </form>
+  </div>
+
+  <!-- Dashboard -->
+  <div id="adminView" hidden>
+    <header class="top">
+      <div class="who">
+        <div class="brand" style="font-size:18px;margin:0"><img class="logo" src="/logo.svg" alt="" style="width:30px;height:30px" /> <span class="wordmark">Med<span>Connect</span></span></div>
+        <span class="badge admin">admin</span>
+      </div>
+      <button class="ghost" id="logoutBtn">Log out</button>
+    </header>
+    <main class="admin-main">
+      <div class="stats">
+        <div class="stat"><b id="statPending">–</b><span>Waiting for approval</span></div>
+        <div class="stat"><b id="statDoctors">–</b><span>Approved doctors</span></div>
+        <div class="stat"><b id="statPatients">–</b><span>Patients</span></div>
+      </div>
+      <section class="panel">
+        <div class="tabs" role="tablist">
+          <button class="tab active" data-status="pending">Waiting for approval</button>
+          <button class="tab" data-status="active">Approved</button>
+          <button class="tab" data-status="rejected">Rejected</button>
+        </div>
+        <div id="doctorList" class="doctor-list"></div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let token = localStorage.getItem("mc_token_admin");
+    let status = "pending";
+
+    function toast(msg) {
+      $("toast").textContent = msg;
+      $("toast").style.display = "block";
+      clearTimeout(toast.t);
+      toast.t = setTimeout(() => ($("toast").style.display = "none"), 3000);
+    }
+
+    function showLogin() {
+      token = null;
+      localStorage.removeItem("mc_token_admin");
+      $("adminView").hidden = true;
+      $("loginView").hidden = false;
+    }
+
+    $("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      $("loginError").textContent = "";
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: $("loginId").value.trim(), password: $("password").value, role: "admin" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return ($("loginError").textContent = data.error || "Login failed");
+      token = data.token;
+      localStorage.setItem("mc_token_admin", token);
+      load();
+    };
+
+    $("logoutBtn").onclick = async () => {
+      await fetch("/api/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+      showLogin();
+    };
+
+    document.querySelectorAll(".tab").forEach((t) => {
+      t.onclick = () => {
+        status = t.dataset.status;
+        document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+        load();
+      };
+    });
+
+    const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+    async function load() {
+      if (!token) return showLogin();
+      const res = await fetch(`/api/admin/doctors?status=${status}`, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.status === 401) return showLogin();
+      const { doctors, counts } = await res.json();
+      $("loginView").hidden = true;
+      $("adminView").hidden = false;
+      $("statPending").textContent = counts.pending || 0;
+      $("statDoctors").textContent = counts.doctors || 0;
+      $("statPatients").textContent = counts.patients || 0;
+
+      const list = $("doctorList");
+      if (!doctors.length) {
+        list.innerHTML = `<div class="empty">${{ pending: "No doctors are waiting for approval.", active: "No approved doctors yet.", rejected: "No rejected doctors." }[status]}</div>`;
+        return;
+      }
+      list.innerHTML = doctors.map((d) => `
+        <div class="doctor-row">
+          <div class="doctor-info">
+            <div class="name">${esc(d.name)} <span class="meta">${esc(d.id)}</span></div>
+            <div class="meta">${esc(d.specialty)} · Reg. no. <b>${esc(d.regNumber || "—")}</b></div>
+            <div class="meta">${esc(d.email || "no email")}${d.phone ? " · " + esc(d.phone) : ""} · signed up ${esc((d.createdAt || "").slice(0, 16))} UTC</div>
+          </div>
+          <div class="doctor-actions">
+            ${d.status !== "active" ? `<button class="ok" data-id="${esc(d.id)}" data-action="approve">Approve</button>` : ""}
+            ${d.status !== "rejected" ? `<button class="danger" data-id="${esc(d.id)}" data-action="reject">${d.status === "active" ? "Revoke" : "Reject"}</button>` : ""}
+          </div>
+        </div>`).join("");
+      list.querySelectorAll("button[data-action]").forEach((b) => (b.onclick = () => act(b.dataset.id, b.dataset.action)));
+    }
+
+    async function act(id, action) {
+      if (action === "reject" && !confirm(`${status === "active" ? "Revoke" : "Reject"} ${id}? They will be logged out and can't log in.`)) return;
+      const res = await fetch(`/api/admin/doctors/${encodeURIComponent(id)}/${action}`, {
+        method: "POST", headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.status === 401) return showLogin();
+      const data = await res.json().catch(() => ({}));
+      toast(res.ok ? `${id} ${action === "approve" ? "approved: they can log in now" : "rejected"}` : data.error || "Failed");
+      load();
+    }
+
+    load();
+    setInterval(() => token && !document.hidden && load(), 15000); // pick up new sign-ups
+  </script>
+  <script src="/dev-reload.js"></script>
+</body>
+</html>

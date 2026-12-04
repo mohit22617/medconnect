@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MedConnect</title>
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="who">
+      <div class="brand" style="font-size:18px;margin:0"><img class="logo" src="/logo.svg" alt="" style="width:30px;height:30px" /> <span class="wordmark">Med<span>Connect</span></span></div>
+      <span id="meName" style="font-weight:600"></span>
+      <span id="meBadge" class="badge"></span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="ghost theme-toggle" id="themeToggle">🌙 Dark</button>
+      <button class="ghost" id="logoutBtn">Log out</button>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Online doctors / patients -->
+    <section class="panel">
+      <h2 id="peopleTitle">Online</h2>
+      <ul class="people" id="people"></ul>
+    </section>
+
+    <!-- Video room -->
+    <section class="panel">
+      <h2>Video Consultation Room</h2>
+      <div class="video-area">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="video-placeholder" id="placeholder">
+          <div class="big">🎥</div>
+          <div id="placeholderText">Select someone from the list to start a video call</div>
+        </div>
+        <video id="localVideo" autoplay playsinline muted></video>
+        <div class="call-status" id="callStatus">Not in a call</div>
+        <div class="notes-badge" id="notesBadge" hidden></div>
+      </div>
+      <div class="controls">
+        <button class="ghost" id="micBtn" disabled>🎙️ Mute</button>
+        <button class="ghost" id="camBtn" disabled>📷 Camera off</button>
+        <button class="ghost notes-btn" id="notesBtn" hidden title="Record this call so the AI assistant can summarize it for you when it ends">📝 AI summary: On</button>
+        <button class="danger" id="hangupBtn" disabled>End call</button>
+      </div>
+    </section>
+
+    <!-- AI chatbot -->
+    <section class="panel chat-panel">
+      <h2>🤖 AI Health Assistant</h2>
+      <div class="chat-log" id="chatLog"></div>
+      <form class="chat-form" id="chatForm">
+        <textarea id="chatInput" placeholder="Ask the assistant…" required></textarea>
+        <button type="submit" id="sendBtn">Send</button>
+      </form>
+      <div class="disclaimer">AI responses are informational and not a substitute for professional medical advice.</div>
+    </section>
+  </main>
+
+  <!-- Incoming call modal -->
+  <div class="modal" id="incomingModal">
+    <div class="modal-card">
+      <div class="ring">📞</div>
+      <h3 id="incomingText">Incoming call</h3>
+      <div class="actions">
+        <button class="danger" id="declineBtn">Decline</button>
+        <button class="ok" id="acceptBtn">Accept</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Outgoing call modal -->
+  <div class="modal" id="outgoingModal">
+    <div class="modal-card">
+      <div class="ring">📲</div>
+      <h3 id="outgoingText">Calling…</h3>
+      <div class="actions"><button class="danger" id="cancelCallBtn">Cancel</button></div>
+    </div>
+  </div>
+
+  <!-- Recording consent modal (asked to the patient, then the doctor) -->
+  <div class="modal" id="consentModal" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+    <div class="modal-card consent-card">
+      <div class="consent-icon">🎙️</div>
+      <h3 id="consentTitle">Record this call?</h3>
+      <p id="consentText"></p>
+      <div class="actions">
+        <button class="ghost" id="consentNo">Don't record</button>
+        <button class="ok" id="consentYes">Yes, record</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="app.js"></script>
+  <script src="/dev-reload.js"></script>
+</body>
+</html>

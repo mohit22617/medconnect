@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MedConnect – Login</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+  <script src="/theme.js"></script>
+</head>
+<body>
+  <button type="button" class="ghost theme-toggle theme-corner" id="themeToggle">🌙 Dark</button>
+  <!-- Served at /patient and /doctor: the role comes from the URL. -->
+  <div class="login-wrap" id="wrap">
+    <form class="login-card" id="loginForm">
+      <div class="brand"><img class="logo" src="/logo.svg" alt="" /> <span class="wordmark">Med<span>Connect</span></span></div>
+      <div class="role-title"><span id="roleBadge" class="badge"></span> <span id="roleTitle"></span></div>
+      <p class="sub" id="roleSub"></p>
+
+      <label for="loginId" id="idLabel">ID</label>
+      <input id="loginId" autocomplete="username" required />
+
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required />
+
+      <button type="submit">Log in</button>
+      <div class="error" id="error"></div>
+
+      <div class="hint" id="demoHint" hidden></div>
+      <div class="switch-role" id="signupLink"></div>
+      <div class="switch-role" id="switchRole"></div>
+    </form>
+  </div>
+
+  <script>
+    const role = location.pathname.replace(/\/+$/, "").endsWith("/doctor") ? "doctor" : "patient";
+    const other = role === "doctor" ? "patient" : "doctor";
+    const $ = (id) => document.getElementById(id);
+    const TEXT = {
+      doctor: {
+        title: "Doctor login", sub: "See your online patients, take video consultations and use the clinical AI assistant.",
+        id: "Email or doctor ID", placeholder: "you@example.com or DOC001", demo: "<b>Demo doctors</b><br /><code>DOC001</code>, <code>DOC002</code> / <code>doctor123</code>",
+      },
+      patient: {
+        title: "Patient login", sub: "Talk to a doctor over video and get help from the AI health assistant.",
+        id: "Email or patient ID", placeholder: "you@example.com or PAT001", demo: "<b>Demo patients</b><br /><code>PAT001</code>, <code>PAT002</code> / <code>patient123</code>",
+      },
+    }[role];
+
+    // Each role has its own saved login, so a doctor and a patient can be logged in side by side.
+    const tokenKey = `mc_token_${role}`;
+    if (localStorage.getItem(tokenKey)) location.replace(`/app.html?as=${role}`);
+
+    document.title = `MedConnect – ${TEXT.title}`;
+    $("wrap").classList.add(role);
+    $("roleBadge").textContent = role;
+    $("roleBadge").classList.add(role);
+    $("roleTitle").textContent = TEXT.title;
+    $("roleSub").textContent = TEXT.sub;
+    $("idLabel").textContent = TEXT.id;
+    $("loginId").placeholder = TEXT.placeholder;
+    $("demoHint").innerHTML = TEXT.demo;
+    // Demo accounts only exist when running on your own computer.
+    fetch("/api/config").then((r) => r.json()).then((c) => { $("demoHint").hidden = !c.demoAccounts; }).catch(() => {});
+    $("signupLink").innerHTML = `New to MedConnect? <a href="/${role}/signup">Create a ${role} account →</a>`;
+    $("switchRole").innerHTML = `Are you a ${other}? <a href="/${other}">${other[0].toUpperCase() + other.slice(1)} login →</a>`;
+
+    $("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      $("error").textContent = "";
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: $("loginId").value.trim(), password: $("password").value, role }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        $("error").textContent = res.status === 401
+          ? `Invalid email/ID or password. If you are a ${other}, use the ${other} login.`
+          : data.error || "Login failed";
+        return;
+      }
+      localStorage.setItem(tokenKey, data.token);
+      location.href = `/app.html?as=${role}`;
+    };
+  </script>
+  <script src="/dev-reload.js"></script>
+</body>
+</html>

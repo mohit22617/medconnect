@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="MedConnect">
+  <defs>
+    <linearGradient id="mc-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14b8a6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#mc-bg)"/>
+  <!-- chat bubble: a consultation -->
+  <path d="M19 13h26a9 9 0 0 1 9 9v15a9 9 0 0 1-9 9H31l-10 8v-8h-2a9 9 0 0 1-9-9V22a9 9 0 0 1 9-9z" fill="#fff"/>
+  <!-- medical cross -->
+  <path d="M28.5 19.5h7v7h7v7h-7v7h-7v-7h-7v-7h7z" fill="url(#mc-bg)"/>
+</svg>

@@ -1,0 +1,29 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, then pick this repository.
+# Free plan: the app sleeps after 15 minutes without visitors and takes about a minute to wake up.
+services:
+  - type: web
+    name: medconnect
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Free Postgres connection string from neon.tech (accounts are stored there)
+      - key: DATABASE_URL
+        sync: false
+      # Google Gemini API key from aistudio.google.com/apikey
+      - key: GEMINI_API_KEY
+        sync: false
+      # Password for /admin (user ID: ADMIN). Render generates a random one; see it under Environment.
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      # Render sits behind a proxy: use the visitor's real IP for the login attempt limit
+      - key: TRUST_PROXY
+        value: "true"
+      # No local Ollama on Render
+      - key: OLLAMA_MODEL
+        value: ""

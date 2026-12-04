@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MedConnect – Create account</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="icon" href="/logo.svg" type="image/svg+xml" />
+</head>
+<body>
+  <!-- Served at /patient/signup and /doctor/signup: the role comes from the URL. -->
+  <div class="login-wrap" id="wrap">
+    <form class="login-card" id="signupForm" novalidate>
+      <div class="brand"><img class="logo" src="/logo.svg" alt="" /> <span class="wordmark">Med<span>Connect</span></span></div>
+      <div class="role-title"><span id="roleBadge" class="badge"></span> <span id="roleTitle"></span></div>
+      <p class="sub" id="roleSub"></p>
+
+      <label for="name">Full name</label>
+      <input id="name" autocomplete="name" required maxlength="80" />
+
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="email" required maxlength="120" placeholder="you@example.com" />
+
+      <label for="phone">Phone <span class="optional">(optional)</span></label>
+      <input id="phone" type="tel" autocomplete="tel" maxlength="20" placeholder="+91 98765 43210" />
+
+      <div id="doctorFields" hidden>
+        <label for="specialty">Specialty</label>
+        <input id="specialty" list="specialties" maxlength="60" placeholder="e.g. General Physician" />
+        <datalist id="specialties">
+          <option>General Physician</option><option>Cardiologist</option><option>Dermatologist</option>
+          <option>Pediatrician</option><option>Gynecologist</option><option>Orthopedic Surgeon</option>
+          <option>Psychiatrist</option><option>ENT Specialist</option><option>Neurologist</option>
+          <option>Endocrinologist</option><option>Pulmonologist</option><option>Gastroenterologist</option>
+        </datalist>
+
+        <label for="regNumber">Medical registration number</label>
+        <input id="regNumber" maxlength="40" placeholder="As issued by your medical council" />
+      </div>
+
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" />
+
+      <label for="password2">Confirm password</label>
+      <input id="password2" type="password" autocomplete="new-password" required minlength="8" />
+
+      <button type="submit" id="submitBtn">Create account</button>
+      <div class="error" id="error"></div>
+      <div class="switch-role" id="loginLink"></div>
+    </form>
+
+    <!-- Shown to doctors after signing up -->
+    <div class="login-card" id="pendingCard" hidden>
+      <div class="brand"><img class="logo" src="/logo.svg" alt="" /> <span class="wordmark">Med<span>Connect</span></span></div>
+      <div class="pending-icon">⏳</div>
+      <h3 class="center">Account created: waiting for approval</h3>
+      <p class="sub center">Your doctor ID is <b id="newId"></b>. An administrator will check your registration number
+        before your account is activated. After that, log in with your email or this ID.</p>
+      <a class="button-link" href="/doctor">Go to doctor login</a>
+    </div>
+  </div>
+
+  <script>
+    const role = location.pathname.includes("/doctor") ? "doctor" : "patient";
+    const $ = (id) => document.getElementById(id);
+    const TEXT = {
+      doctor: { title: "Create a doctor account", sub: "Doctor accounts are checked by an administrator before they can be used." },
+      patient: { title: "Create a patient account", sub: "Sign up to consult doctors over video and use the AI health assistant." },
+    }[role];
+
+    document.title = `MedConnect – ${TEXT.title}`;
+    $("wrap").classList.add(role);
+    $("roleBadge").textContent = role;
+    $("roleBadge").classList.add(role);
+    $("roleTitle").textContent = TEXT.title;
+    $("roleSub").textContent = TEXT.sub;
+    $("doctorFields").hidden = role !== "doctor";
+    $("loginLink").innerHTML = `Already have an account? <a href="/${role}">Log in →</a>`;
+
+    $("signupForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const err = $("error");
+      err.textContent = "";
+      const body = {
+        role,
+        name: $("name").value.trim(),
+        email: $("email").value.trim(),
+        phone: $("phone").value.trim(),
+        password: $("password").value,
+        specialty: $("specialty").value.trim(),
+        regNumber: $("regNumber").value.trim(),
+      };
+      if (body.name.length < 2) return (err.textContent = "Please enter your full name.");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)) return (err.textContent = "Please enter a valid email address.");
+      if (role === "doctor" && !body.specialty) return (err.textContent = "Please enter your specialty.");
+      if (role === "doctor" && !body.regNumber) return (err.textContent = "Please enter your medical registration number.");
+      if (body.password.length < 8) return (err.textContent = "Password must be at least 8 characters.");
+      if (body.password !== $("password2").value) return (err.textContent = "The two passwords don't match.");
+
+      $("submitBtn").disabled = true;
+      try {
+        const res = await fetch("/api/signup", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) return (err.textContent = data.error || "Sign-up failed. Please try again.");
+        if (data.pending) {
+          $("signupForm").hidden = true;
+          $("newId").textContent = data.id;
+          $("pendingCard").hidden = false;
+          return;
+        }
+        localStorage.setItem(`mc_token_${role}`, data.token);
+        location.href = `/app.html?as=${role}`;
+      } catch {
+        err.textContent = "Network error. Please try again.";
+      } finally {
+        $("submitBtn").disabled = false;
+      }
+    };
+  </script>
+  <script src="/dev-reload.js"></script>
+</body>
+</html>
