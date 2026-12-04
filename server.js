@@ -450,7 +450,10 @@ function coolDown(model, err) {
 // Overloaded (503), rate-limited (429), server error (5xx), stalled, model missing (404) or network failure: try the next model.
 function isRetryable(err) {
   const status = err instanceof ApiError || err?.status ? err.status : 0;
-  return !status || status === 404 || status === 429 || status >= 500;
+  // 400 "User location is not supported" / FAILED_PRECONDITION: Google blocks some models or tiers
+  // from the server's region; another model may still work.
+  const regionBlocked = status === 400 && /location is not supported|FAILED_PRECONDITION/i.test(String(err?.message));
+  return !status || status === 404 || status === 429 || status >= 500 || regionBlocked;
 }
 
 // ---------- Video call signaling (Socket.IO + WebRTC) ----------

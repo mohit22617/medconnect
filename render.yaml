@@ -5,7 +5,7 @@ services:
     name: medconnect
     runtime: node
     plan: free
-    region: singapore
+    region: oregon  # Gemini API refuses requests from Render's Singapore region
     buildCommand: npm ci --omit=dev
     startCommand: npm start
     healthCheckPath: /healthz
